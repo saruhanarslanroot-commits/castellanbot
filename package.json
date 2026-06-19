@@ -1,0 +1,21 @@
+{
+  "name": "discord-voice-guard-bot",
+  "version": "1.0.0",
+  "description": "Discord bot with voice tracking and guard system",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.68",
+    "@supabase/supabase-js": "^2.49.1",
+    "canvas": "^3.1.0",
+    "discord.js": "^14.26.4",
+    "dotenv": "^16.4.7"
+  }
+}

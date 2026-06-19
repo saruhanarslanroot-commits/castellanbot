@@ -1,0 +1,30 @@
+const { Events } = require('discord.js');
+
+module.exports = {
+  name: Events.MessageCreate,
+  once: false,
+  async execute(message, client) {
+    if (message.author.bot) return;
+    if (!message.guild) return;
+
+    try {
+      // 1. Anti-Reklam kontrolü - yönetici olmayanların discord.gg linklerini sil
+      const deleted = await client.antiAdvertisement.checkMessage(message);
+      if (deleted) return; // Mesaj silindiyse aktiviteyi güncelleme
+
+      // 2. Aktivite takibini güncelle
+      await client.activityTracker.updateActivity(
+        message.guild.id,
+        message.author.id,
+        'message',
+        { channel_id: message.channel.id }
+      );
+    } catch (err) {
+      // Hataları botStatusReporter'a bildir
+      if (client.statusReporter) {
+        client.statusReporter.incrementWarning();
+      }
+      console.error('[ACTIVITY] Mesaj aktivitesi guncellenirken hata:', err.message);
+    }
+  },
+};
