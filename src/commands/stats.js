@@ -5,8 +5,8 @@ const {
   MessageFlags,
   AttachmentBuilder,
 } = require('discord.js');
-const { renderStatsCard } = require('../../utils/canvas/statsCard');
-const { formatDuration } = require('../../utils/format');
+const { renderStatsCard } = require('../utils/canvas/statsCard');
+const { formatDuration } = require('../utils/format');
 
 module.exports = {
   data: new SlashCommandBuilder()
