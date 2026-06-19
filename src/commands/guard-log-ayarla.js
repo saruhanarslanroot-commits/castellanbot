@@ -6,6 +6,7 @@ const {
   ChannelType,
 } = require('discord.js');
 const supabase = require('../services/supabase');
+const { nowISO } = require('../utils/dateUtils');
 const { isGuardAdmin } = require('../utils/guardPermissions');
 
 module.exports = {
@@ -35,7 +36,7 @@ module.exports = {
       {
         guild_id: guildId,
         log_channel_id: channel.id,
-        updated_at: new Date().toISOString(),
+        updated_at: nowISO(),
       },
       { onConflict: 'guild_id' },
     );
