@@ -5,7 +5,7 @@ const PresenceRotator = require('../services/presenceRotator');
 module.exports = {
   name: Events.ClientReady,
   once: true,
-  async execute(client) {
+  async execute(_clientUser, client) {
     console.log(`[BOT] ${client.user.tag} olarak giris yapildi.`);
 
     await registerCommands(client);
