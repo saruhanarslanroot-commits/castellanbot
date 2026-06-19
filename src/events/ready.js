@@ -6,24 +6,46 @@ module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(_clientUser, client) {
-    console.log(`[BOT] ${client.user.tag} olarak giris yapildi.`);
+    try {
+      console.log(`[BOT] ${client.user.tag} olarak giris yapildi.`);
 
-    await registerCommands(client);
-    await client.guardService.preloadAllGuilds();
-    await client.voiceTracker.syncActiveSessions();
-    client.voiceTracker.startPeriodicSync();
+      // Önce bot durumunu ayarla (en kritik işlem - hemen çalıştır)
+      client.presenceRotator = new PresenceRotator(client);
+      client.presenceRotator.start();
+      console.log('[PRESENCE] Rahatsiz etme modu ve durum rotasyonu baslatildi.');
 
-    // Activity tracker'ı başlat ve tüm üyeleri bootstrap et
-    await client.activityTracker.bootstrapAllMembers();
-    client.activityTracker.start();
+      // Diğer işlemleri sırayla dene, hata olsa bile bot durumu çalışmaya devam etsin
+      try {
+        await registerCommands(client);
+      } catch (e) {
+        console.error('[READY] Komut kaydi hatasi:', e.message);
+      }
 
-    // Bot durum raporlayıcıyı başlat
-    client.statusReporter.start();
+      try {
+        await client.guardService.preloadAllGuilds();
+      } catch (e) {
+        console.error('[READY] Guard preload hatasi:', e.message);
+      }
 
-    client.presenceRotator = new PresenceRotator(client);
-    client.presenceRotator.start();
-    console.log('[PRESENCE] Rahatsiz etme modu ve durum rotasyonu baslatildi.');
-    console.log('[ANTI-AD] Reklam engelleme sistemi aktif.');
-    console.log('[REPORT] Bot durum raporlama baslatildi.');
+      try {
+        await client.voiceTracker.syncActiveSessions();
+        client.voiceTracker.startPeriodicSync();
+      } catch (e) {
+        console.error('[READY] Voice sync hatasi:', e.message);
+      }
+
+      try {
+        await client.activityTracker.bootstrapAllMembers();
+        client.activityTracker.start();
+      } catch (e) {
+        console.error('[READY] Activity tracker hatasi:', e.message);
+      }
+
+      client.statusReporter.start();
+      console.log('[REPORT] Bot durum raporlama baslatildi.');
+      console.log('[ANTI-AD] Reklam engelleme sistemi aktif.');
+    } catch (err) {
+      console.error('[READY] Genel hata:', err);
+    }
   },
 };
