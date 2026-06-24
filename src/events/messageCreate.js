@@ -12,7 +12,17 @@ module.exports = {
       const deleted = await client.antiAdvertisement.checkMessage(message);
       if (deleted) return; // Mesaj silindiyse aktiviteyi güncelleme
 
-      // 2. Aktivite takibini güncelle
+      // 2. Selamlaşma Yanıtlayıcısı (Embedsiz)
+      const cleanContent = message.content
+        .toLowerCase()
+        .trim()
+        .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, '');
+      const greetings = ['sa', 's.a', 'selam', 'selamlar', 'selamun aleykum', 'selamun aleyküm', 'selamün aleyküm', 'sea'];
+      if (greetings.includes(cleanContent)) {
+        await message.reply('Aleyküm Selam, hoş geldin! 🌸');
+      }
+
+      // 3. Aktivite takibini güncelle
       await client.activityTracker.updateActivity(
         message.guild.id,
         message.author.id,

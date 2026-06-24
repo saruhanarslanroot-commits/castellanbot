@@ -234,20 +234,123 @@ class ActivityTracker {
   }
 
   /**
-   * Periyodik kontrolü başlat (her 24 saatte bir)
+   * Tarihin inaktivite takviminde olup olmadığını kontrol eder (veya her 3 günde bir döngüsü)
+   */
+  isCheckDay(dateStr) {
+    const scheduled = [
+      '2026-06-26', '2026-06-29',
+      '2026-07-02', '2026-07-05', '2026-07-08', '2026-07-11', '2026-07-14', '2026-07-17', '2026-07-20', '2026-07-23', '2026-07-26', '2026-07-29',
+      '2026-08-01', '2026-08-04', '2026-08-07', '2026-08-10', '2026-08-13', '2026-08-16', '2026-08-19', '2026-08-22', '2026-08-25', '2026-08-28', '2026-08-31',
+      '2026-09-03', '2026-09-06', '2026-09-09', '2026-09-12', '2026-09-15', '2026-09-18', '2026-09-21', '2026-09-24'
+    ];
+    if (scheduled.includes(dateStr)) {
+      return true;
+    }
+
+    // Fallback: 26.06.2026 başlangıçlı her 3 günde bir döngüsü
+    const startDate = new Date('2026-06-26T00:00:00+03:00');
+    const currentDate = new Date(dateStr + 'T00:00:00+03:00');
+    const diffTime = currentDate - startDate;
+    if (diffTime < 0) return false;
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays % 3 === 0;
+  }
+
+  /**
+   * 7 günden eski logları ve pasif oturumları temizler
+   */
+  async cleanOldData() {
+    console.log('[ACTIVITY] Gecmis veriler temizleniyor...');
+    try {
+      const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      // 1. user_activity_logs temizle
+      const { error: err1 } = await supabase
+        .from('user_activity_logs')
+        .delete()
+        .lt('created_at', oneWeekAgo);
+
+      if (err1) {
+        console.error('[ACTIVITY] user_activity_logs temizleme hatasi:', err1.message);
+      } else {
+        console.log('[ACTIVITY] user_activity_logs tablosundan 7 gunden eski veriler temizlendi.');
+      }
+
+      // 2. voice_event_logs temizle
+      const { error: err2 } = await supabase
+        .from('voice_event_logs')
+        .delete()
+        .lt('created_at', oneWeekAgo);
+
+      if (err2) {
+        console.error('[ACTIVITY] voice_event_logs temizleme hatasi:', err2.message);
+      } else {
+        console.log('[ACTIVITY] voice_event_logs tablosundan 7 gunden eski veriler temizlendi.');
+      }
+
+      // 3. voice_sessions temizle ( ended_at 7 günden eskiyse ve aktif değilse )
+      const { error: err3 } = await supabase
+        .from('voice_sessions')
+        .delete()
+        .eq('is_active', false)
+        .lt('ended_at', oneWeekAgo);
+
+      if (err3) {
+        console.error('[ACTIVITY] voice_sessions temizleme hatasi:', err3.message);
+      } else {
+        console.log('[ACTIVITY] voice_sessions tablosundan 7 gunden eski pasif oturumlar temizlendi.');
+      }
+    } catch (err) {
+      console.error('[ACTIVITY] Gecmis verileri temizlerken genel hata:', err.message);
+    }
+  }
+
+  /**
+   * Periyodik kontrolü başlat (Özel takvim günlerinde ve tam saat 00:00'da kontrol yapar)
    */
   start() {
-    console.log('[ACTIVITY] Inaktif uye kontrol servisi baslatildi. (Kontrol: her 24 saatte bir)');
+    console.log('[ACTIVITY] Inaktif uye kontrol servisi baslatildi. (Ozel takvim ve 00:00 kontrolu)');
 
-    this.ensureDefaultSettings().then(() => {
-      setTimeout(() => {
-        this.checkInactiveMembers();
-      }, 60000);
-    });
+    this.ensureDefaultSettings();
+
+    let lastCheckedDate = null;
 
     this.checkInterval = setInterval(() => {
-      this.checkInactiveMembers();
-    }, 24 * 60 * 60 * 1000);
+      try {
+        const now = new Date();
+        
+        // Istanbul saat dilimindeki saat, dakika ve tarihi bul
+        const timeFormatter = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Europe/Istanbul',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23'
+        });
+        const dateFormatter = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Istanbul',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        });
+
+        const timeStr = timeFormatter.format(now); // Örn: "00:00"
+        const dateStr = dateFormatter.format(now); // Örn: "2026-06-26"
+
+        // Eger su anki saat 00:00 ise VE bugünün tarihi takvimde varsa VE bugun icin henüz kontrol yapilmadiysa
+        if (timeStr === '00:00' && this.isCheckDay(dateStr) && lastCheckedDate !== dateStr) {
+          lastCheckedDate = dateStr;
+          console.log(`[ACTIVITY] Takvimdeki gun geldi (${dateStr} 00:00). Inaktivite kontrolü ve veri temizleme baslatiliyor...`);
+          
+          this.checkInactiveMembers().then(() => {
+            return this.cleanOldData();
+          }).catch(err => {
+            console.error('[ACTIVITY] Kontrol/Temizlik sirasinda hata:', err.message);
+          });
+        }
+      } catch (err) {
+        console.error('[ACTIVITY] Zamanlayici hatasi:', err.message);
+      }
+    }, 30000); // Her 30 saniyede bir kontrol et
   }
 
   stop() {
